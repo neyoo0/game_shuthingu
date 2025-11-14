@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>宇宙シューティングゲーム</title>
+<style>
+body {
+  margin: 0; overflow: hidden; background: black; color: white;
+  font-family: 'Arial', sans-serif; user-select: none; touch-action: none;
+}
+canvas {
+  display: block;
+  background: radial-gradient(ellipse at center, #001022 0%, #000000 70%);
+  margin: 0 auto; border: 2px solid white; max-width: 100vw;
+  height: auto; visibility: hidden; transition: background 0.2s; touch-action: none;
+}
+#score, #time {
+  position: fixed; top: 10px; font-size: 1.4em; font-weight: bold;
+  color: #00ffff; user-select: none; z-index: 10;
+}
+#score { right: 20px; }
+#time { left: 20px; }
+#title-screen, #gameover-screen, #congrats-screen, #countdown-screen, #settings-modal {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0,0,30,0.85); padding: 30px 50px; border-radius: 14px;
+  box-shadow: 0 0 20px #00aaff; display: none; max-width: 94vw; text-align: center; z-index: 40;
+}
+#countdown-number {
+  font-size: 3.5em; color: #00ffae; font-weight: bold; text-shadow: 0 0 15px #62f7d4;
+  margin: 0.3em 0 0.7em 0;
+}
+button {
+  background: #00aaff; border: none; padding: 10px 25px; margin: 10px;
+  font-size: 1.2em; color: black; border-radius: 8px; cursor: pointer;
+  transition: background 0.3s ease; user-select: none;
+}
+button:hover { background: #0077aa; }
+#score-popup-area { position: fixed; right: 40px; top: 48px; width: 120px; pointer-events: none; z-index: 12;}
+#hp-bar-container {
+  position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%);
+  width: 350px; height: 26px; background: #222; border-radius: 16px;
+  border: 2px solid #555; box-shadow: 0 0 8px #444; z-index: 11;
+}
+#hp-bar { height: 100%; border-radius: 14px;
+  background: linear-gradient(90deg, #fe4164 0%, #f9d423 100%);
+  transition: width 0.4s cubic-bezier(.44,.93,.41,.96); box-shadow: 0 0 16px #fe4164;
+}
+#hp-value {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  color: #fff; font-weight: bold; font-size: 1.1em;
+  filter: drop-shadow(0 0 3px #222); text-shadow: 0 0 4px #fe4164; pointer-events: none;
+}
+#damage-effect {
+  position: fixed; top: 0; left:0; width: 100vw; height: 100vh;
+  background: rgba(255,0,0,0.25); opacity: 0; pointer-events: none; z-index: 20; transition: opacity 0.15s;
+}
+#touch-move {
+  display:none; position:fixed; left:10px; bottom:100px; z-index:30;
+  width:120px; height:120px; background:rgba(0,0,0,0.1); border-radius:60px; touch-action:none;
+}
+#touch-fire {
+  display:none; position:fixed; right:10px; bottom:100px; z-index:30;
+  width:80px; height:80px; background:#00aaff88; border-radius:40px; text-align:center; line-height:80px;
+  font-size:2em; color:#fff; user-select:none; touch-action:none;
+}
+#settings-modal label { display: block; margin: 14px 0 5px 0; text-align: left; font-size: 1.1em;}
+input[type=range] {
+  width: 210px; margin: 0 0 0 14px;
+}
+#intro-text {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 2.8em; font-weight: bold;
+  color: #00ffff;
+  user-select: none;
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity 1s ease;
+  z-index: 50;
+  font-family: 'Arial Black', Arial, sans-serif;
+  text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+}
+@media (max-width:600px){
+  #score, #time {font-size:1.1em;}
+  #hp-bar-container {width:210px; height:20px;}
+  #settings-modal {padding: 13px 3vw;}
+  #intro-text { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<div id="intro-text">シューティングゲーム</div>
+
+<div id="score">スコア: 0</div>
+<div id="score-popup-area"></div>
+<div id="time">残り時間: 60</div>
+<div id="hp-bar-container" style="display:none;">
+  <div id="hp-bar" style="width: 100%;"></div>
+  <div id="hp-value">1000</div>
+</div>
+<div id="damage-effect"></div>
+<div id="touch-move"></div>
+<div id="touch-fire">&#x25B6;</div>
+
+<div id="title-screen">
+  <h1>宇宙シューティングゲーム</h1>
+  <p>難易度を選択してください</p>
+  <div>
+    <button data-diff="1">簡単</button>
+    <button data-diff="2">普通</button>
+    <button data-diff="3">結構難しい</button>
+    <button data-diff="4">鬼</button>
+    <button data-diff="5">プロ</button>
+  </div>
+  <p style="font-size:.9em; margin-top:14px;">
+    PC：WASDか十字キーで移動、左クリック/スペース/Z発射、ESCで設定<br>
+    スマホ：左円 長押しドラッグで移動、右円 タップで発射。
+  </p>
+</div>
+
+<div id="countdown-screen">
+  <div id="countdown-number"></div>
+  <div>ゲーム開始までお待ちください...</div>
+</div>
+
+<div id="congrats-screen">
+  <h1>おめでとう！</h1>
+  <p>制限時間終了！ <br> あなたの最終スコア: <span id="final-score-congrats">0</span></p>
+  <button id="retry-button-congrats">リトライ</button>
+  <button id="to-title-button-congrats">タイトルへ</button>
+</div>
+
+<div id="gameover-screen">
+  <h1>ゲームオーバー</h1>
+  <p>あなたの最終スコア: <span id="final-score">0</span></p>
+  <button id="retry-button">リトライ</button>
+  <button id="to-title-button">タイトルへ</button>
+</div>
+
+<div id="settings-modal">
+  <h2>設定</h2>
+  <label for="move-speed-range">自機移動速度
+    <input type="range" id="move-speed-range" min="1.5" max="6" value="3.2" step="0.1">
+    <span id="move-speed-value">3.2</span>
+  </label>
+  <label for="bgm-volume-range">BGM音量
+    <input type="range" id="bgm-volume-range" min="0" max="1" value="0.7" step="0.01">
+    <span id="bgm-volume-value">0.7</span>
+  </label>
+  <label for="se-volume-range">効果音音量
+    <input type="range" id="se-volume-range" min="0" max="1" value="0.9" step="0.01">
+    <span id="se-volume-value">0.9</span>
+  </label>
+  <div style="margin-top:20px;">
+    <button id="restart-button">はじめから</button>
+    <button id="back-to-title-button">タイトルに戻る</button>
+    <button id="resume-button">ゲームに戻る</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="480" height="640"></canvas>
+
+<!-- Audio preload -->
+<audio id="audio-bgm" src="audio/BGM.mp3" loop preload="auto"></audio>
+<audio id="audio-shot" src="audio/発射音.mp3" preload="auto"></audio>
+<audio id="audio-hit" src="audio/攻撃音.mp3" preload="auto"></audio>
+<audio id="audio-title" src="audio/スタート.mp3" preload="auto" loop></audio>
+<audio id="audio-clear" src="audio/クリア.mp3" preload="auto"></audio>
+<audio id="audio-fail" src="audio/失敗.mp3" preload="auto"></audio>
+<audio id="audio-countdown" src="audio/カウントダウン.mp3" preload="auto"></audio>
+<audio id="audio-click" src="audio/クリック.mp3" preload="auto"></audio>
+<audio id="audio-coin" src="audio/コイン.mp3" preload="auto"></audio>
+<audio id="audio-heal" src="audio/回復.mp3" preload="auto"></audio>
+
+<script>
+(()=> {
+const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+const titleScreen = document.getElementById('title-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
+const congratsScreen = document.getElementById('congrats-screen');
+const retryButton = document.getElementById('retry-button');
+const toTitleButton = document.getElementById('to-title-button');
+const retryButtonCongrats = document.getElementById('retry-button-congrats');
+const toTitleButtonCongrats = document.getElementById('to-title-button-congrats');
+const finalScoreEl = document.getElementById('final-score');
+const finalScoreCongratsEl = document.getElementById('final-score-congrats');
+const scoreEl = document.getElementById('score');
+const timeEl = document.getElementById('time');
+const scorePopupArea = document.getElementById('score-popup-area');
+const difficultyButtons = titleScreen.querySelectorAll('button[data-diff]');
+const hpBarContainer = document.getElementById('hp-bar-container');
+const hpBar = document.getElementById('hp-bar');
+const hpValue = document.getElementById('hp-value');
+const damageEffect = document.getElementById('damage-effect');
+const touchMove = document.getElementById('touch-move');
+const touchFire = document.getElementById('touch-fire');
+const countdownScreen = document.getElementById('countdown-screen');
+const countdownNumber = document.getElementById('countdown-number');
+const settingsModal = document.getElementById('settings-modal');
+const moveSpeedRange = document.getElementById('move-speed-range');
+const moveSpeedValue = document.getElementById('move-speed-value');
+const bgmVolumeRange = document.getElementById('bgm-volume-range');
+const bgmVolumeValue = document.getElementById('bgm-volume-value');
+const seVolumeRange = document.getElementById('se-volume-range');
+const seVolumeValue = document.getElementById('se-volume-value');
+const restartButton = document.getElementById('restart-button');
+const backToTitleButton = document.getElementById('back-to-title-button');
+const resumeButton = document.getElementById('resume-button');
+
+const introText = document.getElementById('intro-text');
+
+// Audio elements
+const audioBgm = document.getElementById('audio-bgm');
+const audioShot = document.getElementById('audio-shot');
+const audioHit = document.getElementById('audio-hit');
+const audioTitle = document.getElementById('audio-title');
+const audioClear = document.getElementById('audio-clear');
+const audioFail = document.getElementById('audio-fail');
+const audioCountdown = document.getElementById('audio-countdown');
+const audioClick = document.getElementById('audio-click');
+const audioCoin = document.getElementById('audio-coin');
+const audioHeal = document.getElementById('audio-heal');
+
+document.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    audioClick.pause(); audioClick.currentTime = 0;
+    audioClick.volume = parseFloat(seVolumeRange.value || 0.9);
+    audioClick.play();
+  });
+});
+
+let gameState = 'intro', score = 0, difficulty = 2, keysPressed = {}, timeLeft = 60;
+let secondTimerId = null, pointerLockRequested = false, mouseFire = false;
+let isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+let countdown = 0, countdownInterval = null, settingsOpen = false, justOpenedSettings = false;
+let afterSettingsResume = false;
+
+const startHP = 1000, playerHitDamage = 100, enemyBodyDamage = 5, heartHeal = 200, enemyKillHeal = 50;
+const speedSettings = {
+  1: {enemySpeed:2.2, enemyBullet:3.3, coin:2.1},
+  2: {enemySpeed:2.2, enemyBullet:3.3, coin:2.1},
+  3: {enemySpeed:2.2, enemyBullet:3.3, coin:2.1},
+  4: {enemySpeed:1.3, enemyBullet:2.1, coin:1.3},
+  5: {enemySpeed:1.08, enemyBullet:1.8, coin:1.05}
+};
+const ship = {
+  x: canvas.width / 2, y: canvas.height - 80,
+  width: 40, height: 40, speed: 3.2, bullets: [],
+  cooldown: 0, cooldownMax: 16, hp: startHP, hpAnim: startHP,
+  hitDamaged: 0, shakeFrame: 0, shakeDX: 0
+};
+let enemies = [], enemyTimer = 0, coins = [], coinTimer = 0, enemyBullets = [], enemyBulletTimer = 0, hearts = [], heartTimer = 0;
+const difficultySettings = {
+  1: {enemySpawnRate: 80,   coinSpawnRate: 80}, 
+  2: {enemySpawnRate: 65,   coinSpawnRate: 70}, 
+  3: {enemySpawnRate: 45,   coinSpawnRate: 60},
+  4: {enemySpawnRate: 30,   coinSpawnRate: 50},
+  5: {enemySpawnRate: 18,   coinSpawnRate: 40}
+};
+
+function playSeForce(audio) {
+  audio.pause(); audio.currentTime = 0; audio.volume = parseFloat(seVolumeRange.value || 0.9); audio.play();
+}
+function playBgmForce(audio) {
+  audio.pause(); audio.currentTime = 0; audio.volume = parseFloat(bgmVolumeRange.value || 0.7); audio.loop = true; audio.play();
+}
+function stopBgmForce(audio) {
+  if (!audio.paused) { audio.pause(); audio.currentTime = 0; }
+}
+
+class Bullet { constructor(x, y, speed) { this.x = x;this.y = y;this.radius = 4;this.speed = speed;this.active = true;}
+  update(){ this.y -= this.speed; if(this.y<0) this.active = false; }
+  draw(){ ctx.fillStyle = '#00ffff';ctx.beginPath();ctx.arc(this.x,this.y,this.radius,0,2*Math.PI);ctx.fill(); }
+}
+class Enemy { constructor(x, y, speed) { this.x = x;this.y = y;this.width = 36;this.height = 36;this.speed = speed;this.active = true;this.color='red';this.fireInterval=120;this.fireTimer=Math.random()*120;}
+  update(){this.y+=this.speed;if(this.y>canvas.height+this.height)this.active=false;this.fireTimer--;if(this.fireTimer<=0&&this.y>20&&this.active){enemyBullets.push(new EnemyBullet(this.x,this.y+30,speedSettings[difficulty].enemyBullet));this.fireTimer=this.fireInterval;} }
+  draw(){ctx.fillStyle=this.color;ctx.beginPath();ctx.moveTo(this.x,this.y);ctx.lineTo(this.x+this.width/2,this.y+this.height);ctx.lineTo(this.x-this.width/2,this.y+this.height);ctx.closePath();ctx.fill();}
+}
+class EnemyBullet { constructor(x, y, speed) {this.x=x;this.y=y;this.radius=5;this.speed=speed;this.active=true;}
+  update(){this.y+=this.speed;if(this.y>canvas.height+this.radius)this.active=false;}
+  draw(){ctx.fillStyle='#fd2';ctx.beginPath();ctx.arc(this.x,this.y,this.radius,0,2*Math.PI);ctx.fill();}
+}
+class Coin { constructor(x,y,type){this.x=x;this.y=y;this.radius=type==='superrare'?15:(type==='rare'?12:10);this.active=true;this.speed=speedSettings[difficulty].coin;this.type=type;this.scoreValue=type==='superrare'?50:(type==='rare'?10:5);}
+  update(){this.y+=this.speed;if(this.y>canvas.height+this.radius)this.active=false;}
+  draw(){ctx.save();ctx.beginPath();ctx.arc(this.x,this.y,this.radius,0,Math.PI*2);ctx.fillStyle='#ffd700';ctx.shadowColor="#fff";ctx.shadowBlur=6;ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=2;ctx.strokeStyle="#fa0";ctx.stroke();ctx.beginPath();ctx.arc(this.x,this.y,this.radius*0.6,0,Math.PI*2);ctx.strokeStyle="#fff6aa";ctx.lineWidth=1.2;ctx.stroke();ctx.restore();}
+}
+class HeartItem { constructor(x,y){this.x=x;this.y=y;this.radius=16;this.active=true;this.speed=2.3;this.flashFrame=0;}
+  update(){this.y+=this.speed;if(this.y>canvas.height+this.radius)this.active=false;this.flashFrame++;}
+  draw(){ctx.save();ctx.beginPath();ctx.moveTo(this.x,this.y+this.radius*0.25);ctx.bezierCurveTo(this.x+this.radius,this.y-this.radius*0.95,this.x+this.radius*1.5,this.y+this.radius*0.5,this.x,this.y+this.radius*1.25);ctx.bezierCurveTo(this.x-this.radius*1.5,this.y+this.radius*0.5,this.x-this.radius,this.y-this.radius*0.95,this.x,this.y+this.radius*0.25);ctx.closePath();ctx.globalAlpha=0.82+0.18*Math.sin(this.flashFrame/4);ctx.fillStyle="#ff5070";ctx.shadowColor="#fff6f8";ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.lineWidth=1.7;ctx.strokeStyle="#fff6f8";ctx.stroke();ctx.restore();}
+}
+
+function showScorePopup(addScore){let div=document.createElement('div');div.textContent=(typeof addScore==="string"?addScore:`+${addScore}`);div.style.position="absolute";div.style.right="0";div.style.bottom="0";div.style.fontWeight="bold";div.style.fontSize="1.3em";div.style.color="#fff";div.style.textShadow="0 0 10px #0ff";div.style.transition="opacity 0.3s";div.style.opacity=1;scorePopupArea.appendChild(div);setTimeout(()=>{div.style.opacity=0;},500);setTimeout(()=>scorePopupArea.removeChild(div),900);}
+
+window.addEventListener('keydown', e => {
+  keysPressed[e.key.toLowerCase()] = true;
+  if(!settingsOpen && (e.key==="Escape" || e.key==="Esc")) {
+    if(gameState==="playing"){
+      openSettings();
+    }
+  } else if(settingsOpen && (e.key==="Escape" || e.key==="Esc")) {
+    closeSettingsAndResume();
+  }
+});
+window.addEventListener('keyup', e => {
+  delete keysPressed[e.key.toLowerCase()];
+});
+
+function openSettings(){
+  playSeForce(audioClick);
+  settingsOpen = true;
+  justOpenedSettings = true;
+  settingsModal.style.display = 'block';
+  canvas.style.filter = "blur(2px) brightness(0.6)";
+  document.body.style.pointerEvents = "none";
+  settingsModal.style.pointerEvents = "auto";
+  stopBgmForce(audioBgm);
+  afterSettingsResume = false;
+  if(gameState==="playing") { gameState = 'paused'; }
+}
+function closeSettingsAndResume(){
+  playSeForce(audioClick);
+  settingsOpen = false;
+  settingsModal.style.display = 'none';
+  canvas.style.filter = '';
+  document.body.style.pointerEvents = "";
+  afterSettingsResume = true;
+  startCountdown(()=>{ 
+    gameState = 'playing'; 
+    playBgmForce(audioBgm);
+  });
+}
+restartButton.onclick =()=>{
+  playSeForce(audioClick);
+  closeSettingsOnly();
+  onRestart();
+};
+backToTitleButton.onclick =()=>{
+  playSeForce(audioClick);
+  closeSettingsOnly();
+  showTitleScreen();
+};
+resumeButton.onclick =()=>{
+  playSeForce(audioClick);
+  closeSettingsAndResume();
+};
+function closeSettingsOnly(){
+  settingsOpen = false;
+  settingsModal.style.display = 'none';
+  canvas.style.filter = '';
+  document.body.style.pointerEvents = "";
+}
+moveSpeedRange.oninput =()=>{
+  ship.speed = +moveSpeedRange.value; moveSpeedValue.textContent = (+moveSpeedRange.value).toFixed(2);
+};
+bgmVolumeRange.oninput =()=> {
+  audioBgm.volume = +bgmVolumeRange.value;
+  audioTitle.volume = +bgmVolumeRange.value;
+  bgmVolumeValue.textContent = (+bgmVolumeRange.value).toFixed(2);
+};
+seVolumeRange.oninput =()=> {
+  [audioShot,audioHit,audioTitle,audioClear,audioFail,audioCountdown,audioClick,audioCoin,audioHeal].forEach(a=>{ a.volume=+seVolumeRange.value;});
+  seVolumeValue.textContent = (+seVolumeRange.value).toFixed(2);
+};
+function syncSettingsUi(){
+  moveSpeedRange.value = ship.speed;
+  moveSpeedValue.textContent = (+moveSpeedRange.value).toFixed(2);
+  bgmVolumeRange.value = audioBgm.volume;
+  bgmVolumeValue.textContent = (+bgmVolumeRange.value).toFixed(2);
+  seVolumeRange.value = audioShot.volume; 
+  seVolumeValue.textContent = (+seVolumeRange.value).toFixed(2);
+}
+
+function showTitleScreen(){
+  gameState='title';
+  titleScreen.style.display='block';
+  gameoverScreen.style.display='none';
+  congratsScreen.style.display='none';
+  scoreEl.style.display='none';
+  timeEl.style.display='none';
+  hpBarContainer.style.display='none';
+  canvas.style.visibility='hidden';
+  damageEffect.style.opacity=0;
+  touchMove.style.display='none';
+  touchFire.style.display='none';
+  clearInterval(secondTimerId);
+  exitPointerLock();
+  stopBgmForce(audioBgm); // ゲームBGM止める
+  playBgmForce(audioTitle); // タイトルBGM必ず鳴らす
+}
+function startBgmGame(){
+  stopBgmForce(audioTitle);
+  playBgmForce(audioBgm);
+}
+
+let mobileMove={active:false,startX:0,startY:0,startShipX:0,startShipY:0,curX:0,curY:0},touchMoveId=null,mobileFire=false;
+
+difficultyButtons.forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    stopBgmForce(audioTitle); // 必ずタイトルBGM止める
+    difficulty=parseInt(btn.getAttribute('data-diff'));
+    titleScreen.style.display='none';
+    startCountdown(()=>{ 
+      resetGame();
+      startBgmGame();
+    });
+  });
+});
+
+function startCountdown(cb){
+  countdown=3;countdownNumber.textContent=countdown;countdownScreen.style.display='block';
+  playSeForce(audioCountdown);
+  if(countdownInterval)clearInterval(countdownInterval);
+  countdownInterval=setInterval(()=>{
+    countdown--;
+    playSeForce(audioCountdown);
+    if(countdown>0){countdownNumber.textContent=countdown;}
+    else{
+      clearInterval(countdownInterval);
+      countdownScreen.style.display='none';
+      if(cb) cb();
+    }
+  },1000);
+}
+
+function resetGame() {
+  score=0;timeLeft=60;
+  ship.x=canvas.width/2;ship.y=canvas.height-80;
+  ship.bullets=[];enemies=[];coins=[];enemyBullets=[];
+  hearts=[];enemyTimer=0;coinTimer=0;enemyBulletTimer=0;heartTimer=0;
+  ship.cooldownMax=16;
+  ship.hp=startHP;ship.hpAnim=startHP;ship.hitDamaged=0;ship.shakeFrame=0;scoreEl.textContent='スコア: '+score;timeEl.textContent='残り時間: '+timeLeft;
+  hpBar.style.width=`100%`;hpValue.textContent=startHP;gameState='playing';
+  scoreEl.style.display='block';timeEl.style.display='block';hpBarContainer.style.display='block';
+  canvas.style.visibility='visible';gameoverScreen.style.display='none';congratsScreen.style.display='none';damageEffect.style.opacity=0;pointerLockRequested=false;clearInterval(secondTimerId);startSecondTimer();
+  isMobile?(touchMove.style.display='block',touchFire.style.display='block'):(touchMove.style.display='none',touchFire.style.display='none');
+  requestPointerLock();
+  syncSettingsUi();
+}
+function onRestart(){
+  if(gameState==="playing" || gameState==="paused") {
+    startCountdown(()=>{
+      resetGame();
+      startBgmGame();
+    });
+  }
+}
+
+function rectsOverlap(r1, r2) {
+  return !(r2.left>r1.right||r2.right<r1.left||r2.top>r1.bottom||r2.bottom<r1.top);
+}
+function circleRectOverlap(circle, rect) {
+  const distX=Math.abs(circle.x-(rect.left+(rect.right-rect.left)/2)),distY=Math.abs(circle.y-(rect.top+(rect.bottom-rect.top)/2));
+  if(distX>(rect.right-rect.left)/2+circle.radius) return false;
+  if(distY>(rect.bottom-rect.top)/2+circle.radius) return false;
+  if(distX<=(rect.right-rect.left)/2) return true;
+  if(distY<=(rect.bottom-rect.top)/2) return true;
+  const dx=distX-(rect.right-rect.left)/2,dy=distY-(rect.bottom-rect.top)/2;
+  return(dx*dx+dy*dy<=circle.radius*circle.radius);
+}
+function startSecondTimer() {
+  secondTimerId = setInterval(() => {
+    if (gameState === 'playing') {
+      timeLeft--;
+      timeEl.textContent = '残り時間: ' + timeLeft;
+      if (timeLeft <= 0) { timeLeft=0; congrats(); }
+    }
+  }, 1000);
+}
+
+function update() {
+  if(gameState!=='playing') return;
+  if(ship.hpAnim!==ship.hp){
+    ship.hpAnim+=(ship.hp-ship.hpAnim)*0.22;
+    if(Math.abs(ship.hpAnim-ship.hp)<1) ship.hpAnim=ship.hp;
+    hpBar.style.width=`${Math.max(0,Math.floor(ship.hpAnim)/10)}%`;hpValue.textContent=Math.max(0, Math.floor(ship.hpAnim));
+  }
+  let moveX=0,moveY=0;
+  if((keysPressed['arrowleft']||keysPressed['a']))moveX=-1;
+  if((keysPressed['arrowright']||keysPressed['d']))moveX=1;
+  if(keysPressed['w'])moveY=-1;if(keysPressed['s'])moveY=1;
+  if(isMobile && mobileMove.active){
+    ship.x=Math.min(canvas.width-ship.width/2,Math.max(ship.width/2,mobileMove.startShipX+(mobileMove.curX-mobileMove.startX)));
+    ship.y=Math.min(canvas.height-ship.height/2,Math.max(ship.height/2,mobileMove.startShipY+(mobileMove.curY-mobileMove.startY)));
+  } else {
+    if(moveX<0)ship.x=Math.max(ship.width/2,ship.x-ship.speed+ship.shakeDX);
+    if(moveX>0)ship.x=Math.min(canvas.width-ship.width/2,ship.x+ship.speed+ship.shakeDX);
+    if(moveY<0)ship.y=Math.max(ship.height/2,ship.y-ship.speed);
+    if(moveY>0)ship.y=Math.min(canvas.height-ship.height/2,ship.y+ship.speed);
+  }
+  if(ship.shakeFrame>0){ship.shakeDX=Math.sin(ship.shakeFrame*7)*3;ship.shakeFrame--;} else ship.shakeDX=0;
+  let firing=false;
+  if((keysPressed[' ']||keysPressed['z'])&&ship.cooldown<=0)firing=true;
+  if(mouseFire&&ship.cooldown<=0)firing=true;
+  if(isMobile&&mobileFire&&ship.cooldown<=0)firing=true;
+  if(firing){
+    ship.bullets.push(new Bullet(ship.x,ship.y-ship.height/2,7));
+    playSeForce(audioShot);
+    ship.cooldown=ship.cooldownMax;
+  }
+  if(ship.cooldown>0)ship.cooldown--;
+  ship.bullets.forEach(b=>b.update());ship.bullets=ship.bullets.filter(b=>b.active);
+  enemyTimer++;
+  if(enemyTimer>difficultySettings[difficulty].enemySpawnRate){
+    enemyTimer=0;const ex=Math.random()*(canvas.width-60)+30;enemies.push(new Enemy(ex,-40,speedSettings[difficulty].enemySpeed));
+  }
+  enemies.forEach(en=>en.update());enemies=enemies.filter(en=>en.active);
+  coinTimer++;
+  if(coinTimer>difficultySettings[difficulty].coinSpawnRate){
+    coinTimer=0;const cx=Math.random()*(canvas.width-40)+20;const rand=Math.random();let type='normal';
+    if(rand<0.01)type='superrare'; else if(rand<0.11)type='rare';coins.push(new Coin(cx,-20,type));
+  }
+  coins.forEach(c=>c.update()); coins=coins.filter(c=>c.active);
+  heartTimer++;
+  if(heartTimer>300){heartTimer=0;const hx=Math.random()*(canvas.width-40)+20;hearts.push(new HeartItem(hx,-20));}
+  hearts.forEach(h=>h.update());hearts=hearts.filter(h=>h.active);
+  enemyBullets.forEach(b=>b.update());enemyBullets=enemyBullets.filter(b=>b.active);
+  for(let i=enemies.length-1;i>=0;i--){
+    let en=enemies[i];
+    for(let j=ship.bullets.length-1;j>=0;j--){
+      let b=ship.bullets[j];
+      let bulletRect={left:b.x-b.radius,right:b.x+b.radius,top:b.y-b.radius,bottom:b.y+b.radius};
+      let enemyRect={left:en.x-en.width/2,right:en.x+en.width/2,top:en.y,bottom:en.y+en.height};
+      if(rectsOverlap(bulletRect,enemyRect)){
+        enemies.splice(i,1);ship.bullets.splice(j,1);
+        score+=5;scoreEl.textContent='スコア: '+score;showScorePopup(5);
+        if(ship.hp<startHP){ship.hp+=enemyKillHeal;if(ship.hp>startHP)ship.hp=startHP;showScorePopup('❤+'+enemyKillHeal);}
+        break;
+      }
+    }
+  }
+  const shipRect={left:ship.x-ship.width/2,right:ship.x+ship.width/2,top:ship.y-ship.height/2,bottom:ship.y+ship.height/2};
+  for(let i=coins.length-1;i>=0;i--){
+    let c=coins[i];
+    if(circleRectOverlap(c,shipRect)){
+      coins.splice(i,1);
+      score+=c.scoreValue;scoreEl.textContent='スコア: '+score;showScorePopup(c.scoreValue);
+      playSeForce(audioCoin);
+    }
+  }
+  for(let i=hearts.length-1;i>=0;i--){
+    let h=hearts[i];
+    if(circleRectOverlap(h,shipRect) && ship.hp<startHP){
+      hearts.splice(i,1);
+      ship.hp+=heartHeal;if(ship.hp>startHP)ship.hp=startHP;showScorePopup('❤+'+heartHeal);
+      playSeForce(audioHeal); // ← 必ず「回復」効果音再生
+    }
+  }
+  for(let i=enemyBullets.length-1;i>=0;i--){
+    let b=enemyBullets[i];let bulletRect={left:b.x-b.radius,right:b.x+b.radius,top:b.y-b.radius,bottom:b.y+b.radius};
+    if(rectsOverlap(bulletRect,shipRect)&&ship.hp>0){enemyBullets.splice(i,1);onPlayerDamaged(playerHitDamage);}
+  }
+  for(let en of enemies){
+    let enemyRect={left:en.x-en.width/2,right:en.x+en.width/2,top:en.y,bottom:en.y+en.height};
+    if(rectsOverlap(enemyRect,shipRect)&&ship.hp>0){
+      onPlayerDamaged(enemyBodyDamage);
+    }
+  }
+  if(ship.hp<=0){ship.hp=0;gameOver();}
+}
+
+function onPlayerDamaged(damage){
+  if(ship.hp>0){
+    ship.hp-=damage; if(ship.hp<0) ship.hp=0;
+    damageEffect.style.opacity=1; setTimeout(()=>{damageEffect.style.opacity=0;},130);
+    ship.shakeFrame=10;
+    playSeForce(audioHit);
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();ctx.translate(ship.shakeDX,0);
+  ctx.fillStyle='#00ffff';ctx.beginPath();
+  ctx.moveTo(ship.x,ship.y-ship.height/2);
+  ctx.lineTo(ship.x-ship.width/2,ship.y+ship.height/2);
+  ctx.lineTo(ship.x+ship.width/2,ship.y+ship.height/2);
+  ctx.closePath();ctx.fill();ctx.restore();
+  ship.bullets.forEach(b=>b.draw());
+  enemies.forEach(en=>en.draw());
+  enemyBullets.forEach(b=>b.draw());
+  coins.forEach(c=>c.draw());
+  hearts.forEach(h=>h.draw());
+}
+
+function gameLoop(){
+  if(gameState==='playing'){ update(); draw(); }
+  requestAnimationFrame(gameLoop);
+}
+
+function gameOver(){
+  gameState='gameover';
+  finalScoreEl.textContent = score;
+  gameoverScreen.style.display='block';scoreEl.style.display='none';timeEl.style.display='none';hpBarContainer.style.display='none';
+  canvas.style.visibility='hidden';damageEffect.style.opacity=0;touchMove.style.display='none';touchFire.style.display='none';
+  clearInterval(secondTimerId);exitPointerLock();stopBgmForce(audioBgm);playSeForce(audioFail);
+}
+
+function congrats(){
+  gameState='congrats';
+  finalScoreCongratsEl.textContent = score;
+  congratsScreen.style.display='block';scoreEl.style.display='none';timeEl.style.display='none';hpBarContainer.style.display='none';
+  canvas.style.visibility='hidden';damageEffect.style.opacity=0;touchMove.style.display='none';touchFire.style.display='none';
+  clearInterval(secondTimerId);exitPointerLock();stopBgmForce(audioBgm);playSeForce(audioClear);
+}
+
+retryButton.addEventListener('click',()=>{
+  gameoverScreen.style.display='none';
+  startCountdown(()=>{ resetGame(); startBgmGame(); });
+});
+toTitleButton.addEventListener('click',()=>{
+  gameoverScreen.style.display='none';
+  showTitleScreen();
+});
+retryButtonCongrats.addEventListener('click',()=>{
+  congratsScreen.style.display='none';
+  startCountdown(()=>{ resetGame(); startBgmGame(); });
+});
+toTitleButtonCongrats.addEventListener('click',()=>{
+  congratsScreen.style.display='none';
+  showTitleScreen();
+});
+
+canvas.addEventListener('mousedown',e=>{if(gameState==='playing')mouseFire=true;});
+canvas.addEventListener('mouseup',e=>{ mouseFire=false; });
+canvas.addEventListener('click',()=>{ if(gameState==='playing'){ requestPointerLock(); }});
+
+touchMove.addEventListener('touchstart',e=>{
+  if(gameState!=='playing')return;const t=e.touches[0];mobileMove.active=true;
+  mobileMove.startX=t.clientX;mobileMove.startY=t.clientY;mobileMove.curX=mobileMove.startX;mobileMove.curY=mobileMove.startY;
+  mobileMove.startShipX=ship.x;mobileMove.startShipY=ship.y;touchMoveId=t.identifier;e.preventDefault();
+},{passive:false});
+touchMove.addEventListener('touchmove',e=>{
+  if(!mobileMove.active)return;
+  for(let i=0;i<e.touches.length;i++){
+    if(e.touches[i].identifier===touchMoveId){mobileMove.curX=e.touches[i].clientX;mobileMove.curY=e.touches[i].clientY;}
+  }e.preventDefault();
+},{passive:false});
+touchMove.addEventListener('touchend',e=>{
+  mobileMove.active=false;touchMoveId=null;e.preventDefault();
+},{passive:false});
+touchFire.addEventListener('touchstart',e=>{
+  if(gameState!=='playing')return;mobileFire=true;e.preventDefault();
+},{passive:false});
+touchFire.addEventListener('touchend',e=>{
+  mobileFire=false;e.preventDefault();
+},{passive:false});
+settingsModal.addEventListener('transitionend',()=>{if(settingsOpen)syncSettingsUi();});
+
+// 新規関数：イントロ文字アニメーション（拡大フェードアウト）
+function playIntroAnimation() {
+  let scale = 1;
+  let opacity = 1;
+  introText.style.opacity = 1;
+  introText.style.transform = 'translate(-50%, -50%) scale(1)';
+  introText.style.display = 'block';
+
+  const duration = 3000; // 3秒で拡大フェードアウト終了
+  const startTime = performance.now();
+
+  function animate(time) {
+    const elapsed = time - startTime;
+    if (elapsed < duration) {
+      scale = 1 + (elapsed / duration) * 1.5; // 1→2.5倍まで拡大
+      opacity = 1 - (elapsed / duration);
+      introText.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+      introText.style.opacity = opacity.toFixed(3);
+      requestAnimationFrame(animate);
+    } else {
+      introText.style.display = 'none';
+      // イントロ終わったらタイトル表示＆BGM再生
+      showTitleScreen();
+      playBgmForce(audioTitle);
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+// ポインタロック出口用（抜粋）
+function exitPointerLock() {
+  if(document.exitPointerLock) document.exitPointerLock();
+}
+// ポインタロック要求用（抜粋）
+function requestPointerLock() {
+  if(canvas.requestPointerLock) canvas.requestPointerLock();
+}
+
+// 最初はイントロアニメーションからスタート
+introText.style.display = 'block';
+titleScreen.style.display = 'none';
+gameoverScreen.style.display = 'none';
+congratsScreen.style.display = 'none';
+scoreEl.style.display = 'none';
+timeEl.style.display = 'none';
+hpBarContainer.style.display = 'none';
+canvas.style.visibility = 'hidden';
+damageEffect.style.opacity = 0;
+touchMove.style.display = 'none';
+touchFire.style.display = 'none';
+clearInterval(secondTimerId);
+
+playIntroAnimation();
+requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
